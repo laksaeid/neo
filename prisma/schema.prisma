@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model SystemConfig {
+  id               String   @id @default("default")
+  dataPlaneMode    String   @default("relay") // "relay" | "direct"
+  relayBaseDomain  String   @default("nodes.yourdomain.com")
+  relayPort        Int      @default(443)
+  maxDevicesPolicy String   @default("strict") // "strict" | "evict_oldest"
+  locHash          String   @default("v1_initial")
+  locRev           Int      @default(1)
+  autoSyncMinutes  Int      @default(10)
+  updatedAt        DateTime @updatedAt
+}
+
+model UpstreamAccount {
+  id                 String         @id @default(cuid())
+  label              String
+  username           String
+  sessionAuthHashEnc String
+  locHash            String
+  locRev             Int            @default(1)
+  isPremium          Boolean        @default(false)
+  alcJson            Json?
+  proxyUsernameEnc   String?
+  proxyPasswordEnc   String?
+  workingApi         String?
+  status             Int            @default(1) // 1=active, 0=disabled, 2=error
+  lastError          String?
+  lastSyncedAt       DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  nodes              UpstreamNode[]
+
+  @@map("upstream_accounts")
+}
+
+model UpstreamNode {
+  id                String          @id @default(cuid())
+  upstreamAccountId String
+  upstreamAccount   UpstreamAccount @relation(fields: [upstreamAccountId], references: [id], onDelete: Cascade)
+  countryId         Int
+  countryName       String
+  countryCode       String
+  shortName         String?
+  p2p               Int             @default(0)
+  dcId              Int
+  city              String
+  nick              String
+  gps               String?
+  pro               Int             @default(0)
+  health            Float?
+  weight            Float?
+  upstreamHostname  String
+  relayHostname     String
+  enabled           Boolean         @default(true)
+  updatedAt         DateTime        @updatedAt
+
+  @@unique([dcId, upstreamHostname])
+  @@index([relayHostname])
+  @@index([upstreamAccountId])
+  @@map("upstream_nodes")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  passwordHash String
+  accountHash  String?       @unique
+  note         String?
+  status       Int           @default(1) // 1=active, 0=disabled
+  isPremium    Boolean       @default(true)
+  maxDevices   Int           @default(2)
+  trafficUsed  BigInt        @default(0)
+  trafficMax   BigInt        @default(-1) // -1 = unlimited
+  expiresAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sessions     UserSession[]
+
+  @@map("users")
+}
+
+model UserSession {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionAuthHash   String    @unique
+  tunnelUsername    String    @unique
+  tunnelPasswordEnc String
+  lastIp            String?
+  userAgent         String?
+  createdAt         DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+  revokedAt         DateTime?
+
+  @@index([userId, revokedAt])
+  @@map("user_sessions")
+}
+
+model AuthToken {
+  token      String    @id
+  userId     String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@map("auth_tokens")
+}

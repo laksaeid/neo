@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-windscribe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-windscribe}
+      POSTGRES_DB: ${POSTGRES_DB:-windscribe_panel}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-windscribe} -d ${POSTGRES_DB:-windscribe_panel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_HOST_PORT:-6380}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  panel:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-windscribe}:${POSTGRES_PASSWORD:-windscribe}@postgres:5432/${POSTGRES_DB:-windscribe_panel}?schema=public
+      REDIS_URL: redis://redis:6379
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY}
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change_me_strong_password}
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET}
+      RELAY_CONTROL_URL: http://relay:9090
+      CRON_SECRET: ${CRON_SECRET}
+    ports:
+      - "3000:3000"
+
+  relay:
+    build:
+      context: ./relay
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - panel
+    environment:
+      RELAY_LISTEN_ADDR: 0.0.0.0:443
+      RELAY_CONTROL_ADDR: 0.0.0.0:9090
+      PANEL_INTERNAL_URL: http://panel:3000
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET}
+      RELAY_TLS_CERT_PATH: /certs/fullchain.pem
+      RELAY_TLS_KEY_PATH: /certs/privkey.pem
+      USAGE_FLUSH_INTERVAL_SECS: "10"
+    volumes:
+      - ${RELAY_CERTS_DIR:-./certs}:/certs:ro
+    ports:
+      - "443:443"
+
+volumes:
+  pg_data:
+  redis_data:
