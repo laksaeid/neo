@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { hashPassword, randomHex } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
 import { getActiveIpsForUser } from "@/lib/redis";
+import { computeRemainingSubscription } from "@/lib/sub-user-service";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,7 @@ export async function GET(req: NextRequest) {
   const enriched = await Promise.all(
     users.map(async (u) => {
       const onlineIps = await getActiveIpsForUser(u.id);
+      const sub = computeRemainingSubscription(u.expiresAt);
       return {
         id: u.id,
         username: u.username,
@@ -67,6 +69,7 @@ export async function GET(req: NextRequest) {
         trafficUsed: Number(u.trafficUsed),
         trafficMax: u.trafficMax < BigInt(0) ? -1 : Number(u.trafficMax),
         expiresAt: u.expiresAt,
+        remainingDays: sub.remainingDays,
         createdAt: u.createdAt,
         activeSessions: u._count.sessions,
         onlineIps,

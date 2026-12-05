@@ -120,6 +120,12 @@ export default function ApiDocsPage() {
                 </code>{" "}
                 — {locale === "fa" ? "اتصال تونل VPN/Proxy" : "Establish VPN/Proxy tunnel"}
               </li>
+              <li>
+                <code dir="ltr" className="text-foreground">
+                  6. POST /Session/usage (Bearer session_auth_hash)
+                </code>{" "}
+                — {locale === "fa" ? "ارسال مصرف دوره\u200cای و دریافت روزهای باقی\u200cمانده اشتراک" : "Report periodic usage delta & refresh remaining subscription days"}
+              </li>
             </ol>
           </CardContent>
         </Card>

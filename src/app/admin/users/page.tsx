@@ -420,9 +420,30 @@ export default function UsersPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {u.expiresAt
-                          ? formatDateTime(u.expiresAt, locale)
-                          : t.common.unlimited}
+                        {u.expiresAt ? (
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge
+                              variant={
+                                u.remainingDays === 0
+                                  ? "destructive"
+                                  : (u.remainingDays ?? 99) <= 3
+                                    ? "outline"
+                                    : "secondary"
+                              }
+                            >
+                              {u.remainingDays === 0
+                                ? locale === "fa"
+                                  ? "منقضی‌شده"
+                                  : "Expired"
+                                : locale === "fa"
+                                  ? `${u.remainingDays} روز مانده`
+                                  : `${u.remainingDays}d left`}
+                            </Badge>
+                            <span>{formatDateTime(u.expiresAt, locale)}</span>
+                          </div>
+                        ) : (
+                          <Badge variant="secondary">{t.common.unlimited}</Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">

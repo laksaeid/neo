@@ -74,6 +74,7 @@ export interface SubUserDto {
   trafficUsed: number;
   trafficMax: number;
   expiresAt: string | null;
+  remainingDays: number | null;
   createdAt: string;
   activeSessions: number;
   onlineIps: string[];

@@ -55,11 +55,37 @@ export function checkSubUserEligible(
   return { ok: true };
 }
 
+export function computeRemainingSubscription(expiresAt: Date | null): {
+  expiresAtIso: string | null;
+  expiresAtTs: number | null;
+  remainingSeconds: number | null;
+  remainingDays: number | null;
+} {
+  if (!expiresAt) {
+    return {
+      expiresAtIso: null,
+      expiresAtTs: null,
+      remainingSeconds: null,
+      remainingDays: null,
+    };
+  }
+  const expMs = expiresAt.getTime();
+  const diffMs = Math.max(0, expMs - Date.now());
+  return {
+    expiresAtIso: expiresAt.toISOString(),
+    expiresAtTs: Math.floor(expMs / 1000),
+    remainingSeconds: Math.floor(diffMs / 1000),
+    remainingDays: diffMs === 0 ? 0 : Math.ceil(diffMs / 86_400_000),
+  };
+}
+
 export function buildSessionPayload(
   user: User,
   session: UserSession,
   config: SystemConfig,
+  activeDevices?: number,
 ) {
+  const sub = computeRemainingSubscription(user.expiresAt);
   return {
     username: user.username,
     user_id: user.id,
@@ -69,6 +95,12 @@ export function buildSessionPayload(
     status: user.status,
     traffic_used: Number(user.trafficUsed),
     traffic_max: user.trafficMax < BigInt(0) ? -1 : Number(user.trafficMax),
+    expires_at: sub.expiresAtIso,
+    expires_at_ts: sub.expiresAtTs,
+    remaining_days: sub.remainingDays,
+    remaining_seconds: sub.remainingSeconds,
+    max_devices: user.maxDevices,
+    ...(typeof activeDevices === "number" ? { active_devices: activeDevices } : {}),
     loc_hash: config.locHash || "v1_initial",
     loc_rev: config.locRev || 1,
     alc: [],

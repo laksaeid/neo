@@ -134,10 +134,24 @@ export function buildOpenApiSpec(serverUrl: string) {
               description: "-1 means unlimited",
               example: 53687091200,
             },
+            expires_at: { type: "string", format: "date-time", nullable: true },
+            expires_at_ts: { type: "integer", nullable: true, example: 1796800000 },
+            remaining_days: { type: "integer", nullable: true, example: 10 },
+            remaining_seconds: { type: "integer", nullable: true, example: 864000 },
+            max_devices: { type: "integer", example: 2 },
+            active_devices: { type: "integer", example: 1 },
             loc_hash: { type: "string", example: "sync_a1b2c3d4e5f6" },
             loc_rev: { type: "integer", example: 4 },
             alc: { type: "array", items: { type: "string" }, example: [] },
             session_auth_hash: { type: "string", example: "sess_1a2b3c4d..." },
+          },
+        },
+        SessionUsageRequest: {
+          type: "object",
+          properties: {
+            rx_bytes_delta: { type: "integer", minimum: 0, example: 1048576 },
+            tx_bytes_delta: { type: "integer", minimum: 0, example: 262144 },
+            bytes_delta: { type: "integer", minimum: 0 },
           },
         },
         Host: {
@@ -390,6 +404,38 @@ export function buildOpenApiSpec(serverUrl: string) {
               content: {
                 "application/json": {
                   schema: { type: "object", properties: { data: { type: "object" } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      "/Session/usage": {
+        post: {
+          tags: ["Client Control Plane (Windscribe MV3)"],
+          summary: "Step 6: Report client session usage delta & refresh subscription",
+          description:
+            "Called periodically (~10s) and before disconnect by `windscribe-tauri`. In `direct` (Model A) mode, atomically increments `traffic_used` and enforces quota/expiry/device limits. In `relay` (Model B) mode, skips incrementing `traffic_used` (avoiding double counting) and returns fresh `SessionData`.",
+          security: [{ SessionBearer: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SessionUsageRequest" },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "Updated SessionData with latest traffic_used & remaining_days, or ApiErrorEnvelope",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { $ref: "#/components/schemas/SessionData" },
+                    },
+                  },
                 },
               },
             },

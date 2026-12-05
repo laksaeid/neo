@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { errEnvelope, okEnvelope } from "@/lib/api-envelope";
 import { encryptSecret, randomHex } from "@/lib/crypto";
 import { prisma } from "@/lib/prisma";
-import { consumeCachedAuthToken } from "@/lib/redis";
+import { consumeCachedAuthToken, recordAndCheckActiveIp } from "@/lib/redis";
 import {
   buildSessionPayload,
   checkSubUserEligible,
@@ -99,7 +99,11 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return okEnvelope(buildSessionPayload(user, session, config));
+    const activeDevices = await prisma.userSession.count({
+      where: { userId: user.id, revokedAt: null },
+    });
+
+    return okEnvelope(buildSessionPayload(user, session, config, activeDevices));
   } catch (err) {
     console.error("[POST /Session] error:", err);
     return errEnvelope(500, "Failed creating session");
@@ -130,6 +134,10 @@ export async function GET(req: NextRequest) {
     }
 
     const clientIp = extractClientIp(req);
+    if (clientIp !== "unknown") {
+      await recordAndCheckActiveIp(session.user.id, clientIp, session.user.maxDevices, 60);
+    }
+
     const updatedSession = await prisma.userSession.update({
       where: { id: session.id },
       data: {
@@ -138,8 +146,15 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const config = await getOrCreateSystemConfig();
-    return okEnvelope(buildSessionPayload(session.user, updatedSession, config));
+    const [config, activeDevices] = await Promise.all([
+      getOrCreateSystemConfig(),
+      prisma.userSession.count({
+        where: { userId: session.user.id, revokedAt: null },
+      }),
+    ]);
+    return okEnvelope(
+      buildSessionPayload(session.user, updatedSession, config, activeDevices),
+    );
   } catch (err) {
     console.error("[GET /Session] error:", err);
     return errEnvelope(500, "Failed reading session status");
