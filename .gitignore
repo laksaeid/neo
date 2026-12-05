@@ -7,4 +7,4 @@ dist
 *.log
 *.tsbuildinfo
 relay/target
-releases
+/releases
