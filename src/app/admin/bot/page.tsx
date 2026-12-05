@@ -58,6 +58,8 @@ export default function BotSettingsPage() {
   const [windowsDownloadUrl, setWindowsDownloadUrl] = useState("");
   const [basePriceToman, setBasePriceToman] = useState("125000");
   const [defaultTrafficGb, setDefaultTrafficGb] = useState("-1");
+  const [referralRewardToman, setReferralRewardToman] = useState("25000");
+  const [minTopupToman, setMinTopupToman] = useState("50000");
 
   useEffect(() => {
     const cfg = botQuery.data?.config;
@@ -74,6 +76,8 @@ export default function BotSettingsPage() {
     setWindowsDownloadUrl(cfg.windowsDownloadUrl);
     setBasePriceToman(String(cfg.basePriceToman));
     setDefaultTrafficGb(String(cfg.defaultTrafficGb));
+    setReferralRewardToman(String(cfg.referralRewardToman));
+    setMinTopupToman(String(cfg.minTopupToman));
   }, [botQuery.data?.config]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -93,6 +97,8 @@ export default function BotSettingsPage() {
         windowsDownloadUrl,
         basePriceToman: Number(basePriceToman) || 125000,
         defaultTrafficGb: Number(defaultTrafficGb),
+        referralRewardToman: Math.max(0, Number(referralRewardToman) || 0),
+        minTopupToman: Math.max(10000, Number(minTopupToman) || 50000),
       });
       setBotToken("");
       toast.success(
@@ -291,6 +297,40 @@ export default function BotSettingsPage() {
                       dir="ltr"
                       value={defaultTrafficGb}
                       onChange={(e) => setDefaultTrafficGb(e.target.value)}
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="bot-ref-reward">
+                      {locale === "fa"
+                        ? "پاداش دعوت به ازای هر خرید موفق (تومان)"
+                        : "Referral Reward Per Purchase (Toman)"}
+                    </FieldLabel>
+                    <Input
+                      id="bot-ref-reward"
+                      type="number"
+                      min={0}
+                      dir="ltr"
+                      value={referralRewardToman}
+                      onChange={(e) => setReferralRewardToman(e.target.value)}
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="bot-min-topup">
+                      {locale === "fa"
+                        ? "حداقل مبلغ شارژ کیف پول (تومان)"
+                        : "Minimum Wallet Top-up (Toman)"}
+                    </FieldLabel>
+                    <Input
+                      id="bot-min-topup"
+                      type="number"
+                      min={10000}
+                      dir="ltr"
+                      value={minTopupToman}
+                      onChange={(e) => setMinTopupToman(e.target.value)}
                     />
                   </Field>
                 </div>

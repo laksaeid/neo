@@ -25,6 +25,8 @@ const updateBotSchema = z.object({
   windowsDownloadUrl: z.string().max(500).optional(),
   basePriceToman: z.number().int().min(1000).max(50_000_000).optional(),
   defaultTrafficGb: z.number().int().min(-1).max(100_000).optional(),
+  referralRewardToman: z.number().int().min(0).max(10_000_000).optional(),
+  minTopupToman: z.number().int().min(10_000).max(50_000_000).optional(),
 });
 
 function maskToken(token: string | null): string {
@@ -51,6 +53,8 @@ function serializeBotConfig(cfg: Awaited<ReturnType<typeof getOrCreateBotConfig>
     windowsDownloadUrl: cfg.windowsDownloadUrl,
     basePriceToman: cfg.basePriceToman,
     defaultTrafficGb: cfg.defaultTrafficGb,
+    referralRewardToman: cfg.referralRewardToman,
+    minTopupToman: cfg.minTopupToman,
     updatedAt: cfg.updatedAt,
     pricingMatrix: getPricingMatrix(cfg.basePriceToman),
   };
@@ -114,6 +118,12 @@ export async function PATCH(req: NextRequest) {
         : {}),
       ...(typeof d.defaultTrafficGb === "number"
         ? { defaultTrafficGb: d.defaultTrafficGb }
+        : {}),
+      ...(typeof d.referralRewardToman === "number"
+        ? { referralRewardToman: d.referralRewardToman }
+        : {}),
+      ...(typeof d.minTopupToman === "number"
+        ? { minTopupToman: d.minTopupToman }
         : {}),
     },
   });

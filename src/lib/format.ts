@@ -30,3 +30,45 @@ export function formatDateTime(
     timeStyle: "short",
   }).format(d);
 }
+
+export function computeRemainingSubscription(expiresAt: Date | null): {
+  expiresAtIso: string | null;
+  expiresAtTs: number | null;
+  remainingSeconds: number | null;
+  remainingDays: number | null;
+} {
+  if (!expiresAt) {
+    return {
+      expiresAtIso: null,
+      expiresAtTs: null,
+      remainingSeconds: null,
+      remainingDays: null,
+    };
+  }
+  const expMs = expiresAt.getTime();
+  const diffMs = Math.max(0, expMs - Date.now());
+  return {
+    expiresAtIso: expiresAt.toISOString(),
+    expiresAtTs: Math.floor(expMs / 1000),
+    remainingSeconds: Math.floor(diffMs / 1000),
+    remainingDays: diffMs === 0 ? 0 : Math.ceil(diffMs / 86_400_000),
+  };
+}
+
+export function formatRemainingDurationFa(expiresAt: Date | null): string {
+  if (!expiresAt) return "نامحدود";
+  const diffMs = expiresAt.getTime() - Date.now();
+  if (diffMs <= 0) return "منقضی‌شده";
+
+  const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+  const days = Math.floor(diffMs / 86_400_000);
+  const hours = Math.floor((diffMs % 86_400_000) / 3_600_000);
+
+  if (days === 0) {
+    return hours === 0 ? "کمتر از ۱ ساعت" : `${fa(hours)} ساعت`;
+  }
+  if (hours === 0) {
+    return `${fa(days)} روز`;
+  }
+  return `${fa(days)} روز و ${fa(hours)} ساعت`;
+}

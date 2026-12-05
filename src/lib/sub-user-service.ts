@@ -1,7 +1,10 @@
 import type { SystemConfig, User, UserSession } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { verifyPassword } from "./crypto";
+import { computeRemainingSubscription } from "./format";
 import { prisma } from "./prisma";
+
+export { computeRemainingSubscription };
 
 export async function findSubUserByLogin(
   usernameInput: string,
@@ -53,30 +56,6 @@ export function checkSubUserEligible(
     };
   }
   return { ok: true };
-}
-
-export function computeRemainingSubscription(expiresAt: Date | null): {
-  expiresAtIso: string | null;
-  expiresAtTs: number | null;
-  remainingSeconds: number | null;
-  remainingDays: number | null;
-} {
-  if (!expiresAt) {
-    return {
-      expiresAtIso: null,
-      expiresAtTs: null,
-      remainingSeconds: null,
-      remainingDays: null,
-    };
-  }
-  const expMs = expiresAt.getTime();
-  const diffMs = Math.max(0, expMs - Date.now());
-  return {
-    expiresAtIso: expiresAt.toISOString(),
-    expiresAtTs: Math.floor(expMs / 1000),
-    remainingSeconds: Math.floor(diffMs / 1000),
-    remainingDays: diffMs === 0 ? 0 : Math.ceil(diffMs / 86_400_000),
-  };
 }
 
 export function buildSessionPayload(

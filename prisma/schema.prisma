@@ -98,67 +98,98 @@ model User {
 }
 
 model BotConfig {
-  id                 String   @id @default("default")
-  enabled            Boolean  @default(false)
-  botTokenEnc        String?
-  adminTelegramIds   String   @default("")
-  cardNumber         String   @default("")
-  cardHolderName     String   @default("")
-  bankName           String   @default("")
-  supportUsername    String   @default("")
-  channelUsername    String   @default("")
-  publicApiUrl       String   @default("http://185.229.117.163:3100")
-  androidDownloadUrl String   @default("")
-  windowsDownloadUrl String   @default("")
-  basePriceToman     Int      @default(125000)
-  defaultTrafficGb   Int      @default(-1)
-  updatedAt          DateTime @updatedAt
+  id                  String   @id @default("default")
+  enabled             Boolean  @default(false)
+  botTokenEnc         String?
+  adminTelegramIds    String   @default("")
+  cardNumber          String   @default("")
+  cardHolderName      String   @default("")
+  bankName            String   @default("")
+  supportUsername     String   @default("")
+  channelUsername     String   @default("")
+  publicApiUrl        String   @default("http://185.229.117.163:3100")
+  androidDownloadUrl  String   @default("")
+  windowsDownloadUrl  String   @default("")
+  basePriceToman      Int      @default(125000)
+  defaultTrafficGb    Int      @default(-1)
+  referralRewardToman Int      @default(25000)
+  minTopupToman       Int      @default(50000)
+  updatedAt           DateTime @updatedAt
 
   @@map("bot_configs")
 }
 
 model TelegramUser {
-  id             String         @id @default(cuid())
-  telegramId     BigInt         @unique
-  tgUsername     String?
-  firstName      String?
-  lastName       String?
-  userId         String?        @unique
-  user           User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  vpnPasswordEnc String?
-  flowState      String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  orders         PaymentOrder[]
+  id                  String              @id @default(cuid())
+  telegramId          BigInt              @unique
+  tgUsername          String?
+  firstName           String?
+  lastName            String?
+  userId              String?             @unique
+  user                User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  vpnPasswordEnc      String?
+  flowState           String?
+  walletBalanceToman  Int                 @default(0)
+  referralCode        String?             @unique
+  referredById        String?
+  referredBy          TelegramUser?       @relation("TelegramReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals           TelegramUser[]      @relation("TelegramReferrals")
+  referralEarnedToman Int                 @default(0)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  orders              PaymentOrder[]
+  walletTransactions  WalletTransaction[]
 
   @@map("telegram_users")
 }
 
 model PaymentOrder {
-  id                String       @id @default(cuid())
-  orderCode         String       @unique
-  telegramUserId    String
-  telegramUser      TelegramUser @relation(fields: [telegramUserId], references: [id], onDelete: Cascade)
-  userId            String?
-  user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  months            Int
-  maxDevices        Int
-  trafficGb         Int          @default(-1)
-  amountToman       Int
-  isRenewal         Boolean      @default(false)
-  status            String       @default("pending_receipt") // pending_receipt | pending_review | approved | rejected | cancelled
-  receiptFileId     String?
-  receiptText       String?
-  adminMessagesJson Json?
-  reviewedBy        String?
-  rejectReason      String?
-  reviewedAt        DateTime?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  id                 String       @id @default(cuid())
+  orderCode          String       @unique
+  orderType          String       @default("subscription") // subscription | wallet_topup
+  telegramUserId     String
+  telegramUser       TelegramUser @relation(fields: [telegramUserId], references: [id], onDelete: Cascade)
+  userId             String?
+  user               User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  months             Int
+  maxDevices         Int
+  trafficGb          Int          @default(-1)
+  amountToman        Int
+  walletUsedToman    Int          @default(0)
+  payableToman       Int          @default(0)
+  isRenewal          Boolean      @default(false)
+  referralRewardPaid Boolean      @default(false)
+  status             String       @default("pending_receipt") // pending_receipt | pending_review | approved | rejected | cancelled | refunded
+  receiptFileId      String?
+  receiptText        String?
+  adminMessagesJson  Json?
+  reviewedBy         String?
+  rejectReason       String?
+  reviewedAt         DateTime?
+  refundedAt         DateTime?
+  refundedBy         String?
+  refundReason       String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
   @@index([status, createdAt])
   @@index([telegramUserId])
   @@map("payment_orders")
+}
+
+model WalletTransaction {
+  id             String       @id @default(cuid())
+  telegramUserId String
+  telegramUser   TelegramUser @relation(fields: [telegramUserId], references: [id], onDelete: Cascade)
+  type           String       // topup | purchase | referral_reward | refund | admin_adjust
+  amountToman    Int          // positive = credit, negative = debit
+  balanceAfter   Int
+  description    String
+  orderId        String?
+  createdAt      DateTime     @default(now())
+
+  @@index([telegramUserId, createdAt])
+  @@map("wallet_transactions")
 }
 
 model UserSession {

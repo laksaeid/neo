@@ -443,6 +443,8 @@ export interface BotConfigDto {
   windowsDownloadUrl: string;
   basePriceToman: number;
   defaultTrafficGb: number;
+  referralRewardToman: number;
+  minTopupToman: number;
   updatedAt: string;
   pricingMatrix: Array<{
     months: 1 | 3 | 6 | 12;
@@ -454,17 +456,24 @@ export interface BotConfigDto {
 export interface PaymentOrderDto {
   id: string;
   orderCode: string;
+  orderType: string;
   months: number;
   maxDevices: number;
   trafficGb: number;
   amountToman: number;
+  walletUsedToman: number;
+  payableToman: number;
   isRenewal: boolean;
+  referralRewardPaid: boolean;
   status: string;
   hasReceiptPhoto: boolean;
   receiptText: string | null;
   reviewedBy: string | null;
   rejectReason: string | null;
   reviewedAt: string | null;
+  refundedAt: string | null;
+  refundedBy: string | null;
+  refundReason: string | null;
   createdAt: string;
   telegramId: string;
   tgUsername: string | null;
@@ -517,7 +526,9 @@ export function usePaymentsQuery(status: string) {
         stats: {
           pendingCount: number;
           approvedCount: number;
+          refundedCount: number;
           totalRevenueToman: number;
+          totalRefundedToman: number;
         };
         orders: PaymentOrderDto[];
       }>(`/api/admin/payments?status=${encodeURIComponent(status)}`),
@@ -529,7 +540,7 @@ export function useApprovePaymentMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      adminFetch<{ orderCode: string; username: string }>(
+      adminFetch<{ orderCode: string; username: string | null }>(
         `/api/admin/payments/${id}/approve`,
         { method: "POST" },
       ),
@@ -554,6 +565,38 @@ export function useRejectPaymentMutation() {
       ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin", "payments"] });
+    },
+  });
+}
+
+export function useRefundPaymentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      id: string;
+      reason?: string;
+      creditWallet?: boolean;
+      revokeSubscription?: boolean;
+    }) =>
+      adminFetch<{
+        orderCode: string;
+        orderType: string;
+        refundedAmountToman: number;
+        newWalletBalance: number;
+        revokedUserId: string | null;
+      }>(`/api/admin/payments/${payload.id}/refund`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: payload.reason,
+          creditWallet: payload.creditWallet,
+          revokeSubscription: payload.revokeSubscription,
+        }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin", "payments"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "sessions"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
     },
   });
 }

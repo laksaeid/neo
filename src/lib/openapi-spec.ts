@@ -901,7 +901,8 @@ export function buildOpenApiSpec(serverUrl: string) {
         },
         patch: {
           tags: ["Admin API"],
-          summary: "Update Telegram Bot token, card details, admin IDs, and base price",
+          summary:
+            "Update Telegram Bot token, card details, admin IDs, base price, referral reward & min top-up",
           security: [{ AdminCookie: [] }],
           responses: { "200": { description: "Updated bot config" } },
         },
@@ -933,6 +934,30 @@ export function buildOpenApiSpec(serverUrl: string) {
           security: [{ AdminCookie: [] }],
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
           responses: { "200": { description: "Rejected" } },
+        },
+      },
+      "/api/admin/payments/{id}/refund": {
+        post: {
+          tags: ["Admin API"],
+          summary:
+            "Refund an approved payment order (credit wallet, optionally roll back subscription, notify user)",
+          security: [{ AdminCookie: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    reason: { type: "string" },
+                    creditWallet: { type: "boolean", default: true },
+                    revokeSubscription: { type: "boolean", default: false },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Refunded" } },
         },
       },
       "/api/admin/payments/{id}/receipt": {

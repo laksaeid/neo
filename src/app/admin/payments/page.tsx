@@ -5,6 +5,7 @@ import {
   CreditCardIcon,
   EyeIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   XCircleIcon,
 } from "lucide-react";
 import React, { useState } from "react";
@@ -34,7 +35,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -46,6 +53,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -57,6 +65,7 @@ import {
 import {
   useApprovePaymentMutation,
   usePaymentsQuery,
+  useRefundPaymentMutation,
   useRejectPaymentMutation,
   type PaymentOrderDto,
 } from "@/hooks/use-admin-queries";
@@ -69,6 +78,7 @@ export default function PaymentsPage() {
   const paymentsQuery = usePaymentsQuery(statusFilter);
   const approveMut = useApprovePaymentMutation();
   const rejectMut = useRejectPaymentMutation();
+  const refundMut = useRefundPaymentMutation();
 
   const [previewOrder, setPreviewOrder] = useState<PaymentOrderDto | null>(
     null,
@@ -78,14 +88,19 @@ export default function PaymentsPage() {
   );
   const [rejectReason, setRejectReason] = useState("");
 
+  const [refundTarget, setRefundTarget] = useState<PaymentOrderDto | null>(
+    null,
+  );
+  const [refundReason, setRefundReason] = useState("");
+  const [refundCreditWallet, setRefundCreditWallet] = useState(true);
+  const [refundRevokeSub, setRefundRevokeSub] = useState(false);
+
   const stats = paymentsQuery.data?.stats;
   const orders = paymentsQuery.data?.orders ?? [];
 
   const statusBadge = (status: string) => {
     if (status === "approved") {
-      return (
-        <Badge>{locale === "fa" ? "تأیید شده" : "Approved"}</Badge>
-      );
+      return <Badge>{locale === "fa" ? "تأیید شده" : "Approved"}</Badge>;
     }
     if (status === "pending_review") {
       return (
@@ -98,6 +113,13 @@ export default function PaymentsPage() {
       return (
         <Badge variant="destructive">
           {locale === "fa" ? "رد شده" : "Rejected"}
+        </Badge>
+      );
+    }
+    if (status === "refunded") {
+      return (
+        <Badge variant="outline">
+          {locale === "fa" ? "استرداد شده" : "Refunded"}
         </Badge>
       );
     }
@@ -120,8 +142,8 @@ export default function PaymentsPage() {
       const res = await approveMut.mutateAsync(order.id);
       toast.success(
         locale === "fa"
-          ? `سفارش ${res.orderCode} تأیید شد (${res.username})`
-          : `Approved ${res.orderCode} (${res.username})`,
+          ? `سفارش ${res.orderCode} تأیید شد${res.username ? ` (${res.username})` : ""}`
+          : `Approved ${res.orderCode}${res.username ? ` (${res.username})` : ""}`,
       );
       setPreviewOrder(null);
     } catch (err) {
@@ -150,17 +172,50 @@ export default function PaymentsPage() {
     }
   };
 
+  const openRefundDialog = (order: PaymentOrderDto) => {
+    setRefundReason("");
+    setRefundCreditWallet(true);
+    setRefundRevokeSub(false);
+    setRefundTarget(order);
+  };
+
+  const handleRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundTarget) return;
+    try {
+      const res = await refundMut.mutateAsync({
+        id: refundTarget.id,
+        reason: refundReason,
+        creditWallet: refundCreditWallet,
+        revokeSubscription:
+          refundTarget.orderType === "subscription" ? refundRevokeSub : false,
+      });
+      toast.success(
+        locale === "fa"
+          ? `استرداد سفارش ${res.orderCode} با موفقیت انجام شد`
+          : `Refunded ${res.orderCode}`,
+      );
+      setRefundTarget(null);
+      setRefundReason("");
+      setPreviewOrder(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Refund failed");
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-bold tracking-tight">
-            {locale === "fa" ? "پرداخت‌های کارت به کارت" : "Card-to-Card Payments"}
+            {locale === "fa"
+              ? "مدیریت پرداخت‌ها و استرداد وجه"
+              : "Payments & Refunds"}
           </h1>
           <p className="text-sm text-muted-foreground">
             {locale === "fa"
-              ? "بررسی فیش‌های ارسالی کاربران ربات تلگرام و فعال‌سازی خودکار اشتراک"
-              : "Review receipts submitted via Telegram Bot and provision/renew subscriptions"}
+              ? "بررسی فیش‌های کارت به کارت، شارژ کیف پول، فعال‌سازی خودکار اشتراک و بازگشت وجه"
+              : "Review card receipts, wallet top-ups, automatic activation, and payment refunds"}
           </p>
         </div>
 
@@ -179,7 +234,7 @@ export default function PaymentsPage() {
       </div>
 
       {stats && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>
@@ -209,7 +264,9 @@ export default function PaymentsPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>
-                {locale === "fa" ? "مجموع فروش تأییدشده" : "Total Approved Revenue"}
+                {locale === "fa"
+                  ? "مجموع فروش تأییدشده"
+                  : "Total Approved Revenue"}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -217,6 +274,26 @@ export default function PaymentsPage() {
                 {locale === "fa"
                   ? formatToman(stats.totalRevenueToman)
                   : formatTomanEn(stats.totalRevenueToman)}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>
+                {locale === "fa" ? "سفارش‌های مستردشده" : "Refunded Orders"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-2xl font-bold tabular-nums">
+                  {stats.refundedCount}
+                </span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {locale === "fa"
+                    ? formatToman(stats.totalRefundedToman)
+                    : formatTomanEn(stats.totalRefundedToman)}
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -240,6 +317,9 @@ export default function PaymentsPage() {
                 </SelectItem>
                 <SelectItem value="approved">
                   {locale === "fa" ? "تأیید شده" : "Approved"}
+                </SelectItem>
+                <SelectItem value="refunded">
+                  {locale === "fa" ? "استرداد شده" : "Refunded"}
                 </SelectItem>
                 <SelectItem value="rejected">
                   {locale === "fa" ? "رد شده" : "Rejected"}
@@ -281,8 +361,10 @@ export default function PaymentsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{locale === "fa" ? "کد سفارش" : "Order"}</TableHead>
-                  <TableHead>{locale === "fa" ? "کاربر تلگرام" : "Telegram"}</TableHead>
-                  <TableHead>{locale === "fa" ? "پلن" : "Plan"}</TableHead>
+                  <TableHead>
+                    {locale === "fa" ? "کاربر تلگرام" : "Telegram"}
+                  </TableHead>
+                  <TableHead>{locale === "fa" ? "نوع / پلن" : "Type / Plan"}</TableHead>
                   <TableHead>{locale === "fa" ? "مبلغ" : "Amount"}</TableHead>
                   <TableHead>{t.common.status}</TableHead>
                   <TableHead>{locale === "fa" ? "تاریخ" : "Created"}</TableHead>
@@ -307,7 +389,9 @@ export default function PaymentsPage() {
                     <TableCell>
                       <div className="flex flex-col gap-0.5 text-xs">
                         <span className="font-medium">
-                          {o.tgUsername ? `@${o.tgUsername}` : o.tgFirstName || o.telegramId}
+                          {o.tgUsername
+                            ? `@${o.tgUsername}`
+                            : o.tgFirstName || o.telegramId}
                         </span>
                         <span dir="ltr" className="text-muted-foreground">
                           {o.telegramId}
@@ -315,29 +399,54 @@ export default function PaymentsPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span>
-                          {o.months}m / {o.maxDevices}d
-                        </span>
-                        {o.isRenewal && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {o.orderType === "wallet_topup" ? (
                           <Badge variant="secondary">
-                            {locale === "fa" ? "تمدید" : "Renew"}
+                            {locale === "fa" ? "شارژ کیف پول" : "Wallet Top-up"}
                           </Badge>
+                        ) : (
+                          <>
+                            <span>
+                              {o.months}m / {o.maxDevices}d
+                            </span>
+                            {o.isRenewal && (
+                              <Badge variant="secondary">
+                                {locale === "fa" ? "تمدید" : "Renew"}
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </div>
                     </TableCell>
                     <TableCell className="text-xs font-semibold tabular-nums">
-                      {locale === "fa"
-                        ? formatToman(o.amountToman)
-                        : formatTomanEn(o.amountToman)}
+                      <div className="flex flex-col gap-0.5">
+                        <span>
+                          {locale === "fa"
+                            ? formatToman(o.amountToman)
+                            : formatTomanEn(o.amountToman)}
+                        </span>
+                        {o.walletUsedToman > 0 && (
+                          <span className="text-[11px] font-normal text-muted-foreground">
+                            {locale === "fa"
+                              ? `کیف پول: ${formatToman(o.walletUsedToman)}`
+                              : `Wallet: ${formatTomanEn(o.walletUsedToman)}`}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         {statusBadge(o.status)}
-                        {o.reviewedBy && (
+                        {o.refundedBy ? (
                           <span className="text-[11px] text-muted-foreground">
-                            {o.reviewedBy}
+                            {o.refundedBy}
                           </span>
+                        ) : (
+                          o.reviewedBy && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {o.reviewedBy}
+                            </span>
+                          )
                         )}
                       </div>
                     </TableCell>
@@ -350,7 +459,9 @@ export default function PaymentsPage() {
                           <Button
                             variant="outline"
                             size="icon-sm"
-                            title={locale === "fa" ? "مشاهده فیش" : "View Receipt"}
+                            title={
+                              locale === "fa" ? "مشاهده فیش" : "View Receipt"
+                            }
                             onClick={() => setPreviewOrder(o)}
                           >
                             <EyeIcon />
@@ -380,6 +491,16 @@ export default function PaymentsPage() {
                             </Button>
                           </>
                         )}
+                        {o.status === "approved" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openRefundDialog(o)}
+                          >
+                            <RotateCcwIcon data-icon="inline-start" />
+                            {locale === "fa" ? "استرداد" : "Refund"}
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -401,7 +522,9 @@ export default function PaymentsPage() {
             <DialogTitle>{previewOrder?.orderCode}</DialogTitle>
             <DialogDescription>
               {previewOrder
-                ? `${previewOrder.months}m / ${previewOrder.maxDevices}d — ${formatToman(previewOrder.amountToman)}`
+                ? previewOrder.orderType === "wallet_topup"
+                  ? `${locale === "fa" ? "شارژ کیف پول" : "Wallet Top-up"} — ${formatToman(previewOrder.amountToman)}`
+                  : `${previewOrder.months}m / ${previewOrder.maxDevices}d — ${formatToman(previewOrder.amountToman)}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -450,6 +573,15 @@ export default function PaymentsPage() {
                   {locale === "fa" ? "تأیید و فعال‌سازی" : "Approve & Activate"}
                 </Button>
               </>
+            )}
+            {previewOrder?.status === "approved" && (
+              <Button
+                variant="outline"
+                onClick={() => openRefundDialog(previewOrder)}
+              >
+                <RotateCcwIcon data-icon="inline-start" />
+                {locale === "fa" ? "استرداد وجه" : "Refund Order"}
+              </Button>
             )}
           </DialogFooter>
         </DialogContent>
@@ -511,6 +643,129 @@ export default function PaymentsPage() {
               >
                 {rejectMut.isPending && <Spinner data-icon="inline-start" />}
                 {locale === "fa" ? "رد سفارش" : "Reject Order"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(refundTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRefundTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {locale === "fa" ? "استرداد سفارش" : "Refund Order"}{" "}
+              {refundTarget?.orderCode}
+            </DialogTitle>
+            <DialogDescription>
+              {refundTarget
+                ? locale === "fa"
+                  ? `مبلغ سفارش: ${formatToman(refundTarget.amountToman)}`
+                  : `Order amount: ${formatTomanEn(refundTarget.amountToman)}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => void handleRefund(e)}
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup>
+              {refundTarget?.orderType === "subscription" && (
+                <>
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldLabel htmlFor="refund-credit-wallet">
+                        {locale === "fa"
+                          ? "واریز مبلغ به کیف پول کاربر"
+                          : "Credit refund to user wallet"}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {locale === "fa"
+                          ? "مبلغ سفارش به موجودی کیف پول کاربر در ربات اضافه شود"
+                          : "Add full order value back to Telegram wallet balance"}
+                      </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                      id="refund-credit-wallet"
+                      checked={refundCreditWallet}
+                      onCheckedChange={setRefundCreditWallet}
+                    />
+                  </Field>
+
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldLabel htmlFor="refund-revoke-sub">
+                        {locale === "fa"
+                          ? "لغو / برگشت زمان اشتراک VPN"
+                          : "Roll back / revoke VPN subscription"}
+                      </FieldLabel>
+                      <FieldDescription>
+                        {locale === "fa"
+                          ? "روزهای اضافه شده کم و در صورت اتمام اعتبار، نشست‌های فعال قطع شود"
+                          : "Deduct added days and kick active relay sessions if expired"}
+                      </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                      id="refund-revoke-sub"
+                      checked={refundRevokeSub}
+                      onCheckedChange={setRefundRevokeSub}
+                    />
+                  </Field>
+                </>
+              )}
+
+              {refundTarget?.orderType === "wallet_topup" && (
+                <Alert>
+                  <AlertTitle>
+                    {locale === "fa" ? "استرداد شارژ کیف پول" : "Wallet Top-up Refund"}
+                  </AlertTitle>
+                  <AlertDescription>
+                    {locale === "fa"
+                      ? "با تأیید استرداد، مبلغ شارژ از موجودی کیف پول کاربر در ربات کسر می‌شود."
+                      : "Refunding this top-up deducts the credited amount from the user's bot wallet."}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <Field>
+                <FieldLabel htmlFor="refund-reason">
+                  {locale === "fa"
+                    ? "توضیحات استرداد (اختیاری)"
+                    : "Refund Reason (optional)"}
+                </FieldLabel>
+                <Input
+                  id="refund-reason"
+                  placeholder={
+                    locale === "fa"
+                      ? "مثلاً: درخواست کاربر برای بازگشت وجه"
+                      : "e.g. Customer requested refund"
+                  }
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                />
+              </Field>
+            </FieldGroup>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRefundTarget(null)}
+              >
+                {t.common.cancel}
+              </Button>
+              <Button type="submit" disabled={refundMut.isPending}>
+                {refundMut.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <RotateCcwIcon data-icon="inline-start" />
+                )}
+                {locale === "fa" ? "تأیید استرداد وجه" : "Confirm Refund"}
               </Button>
             </DialogFooter>
           </form>
