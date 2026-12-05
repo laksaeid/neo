@@ -122,6 +122,7 @@ export const queryKeys = {
     ["admin", "nodes", q, country] as const,
   settings: ["admin", "settings"] as const,
   bot: ["admin", "bot"] as const,
+  releases: ["admin", "releases"] as const,
   payments: (status: string) => ["admin", "payments", status] as const,
 };
 
@@ -569,6 +570,72 @@ export function useRejectPaymentMutation() {
   });
 }
 
+export interface ReleaseItemDto {
+  platform: "android" | "windows";
+  filename: string;
+  originalName: string;
+  version: string;
+  sizeBytes: number;
+  sha256: string;
+  updatedAt: string;
+  downloadPath: string;
+  downloadUrl: string;
+}
+
+export function useReleasesQuery() {
+  return useQuery({
+    queryKey: queryKeys.releases,
+    queryFn: () =>
+      adminFetch<{
+        publicApiUrl: string;
+        manifest: {
+          android: ReleaseItemDto | null;
+          windows: ReleaseItemDto | null;
+        };
+      }>("/api/admin/releases"),
+  });
+}
+
+export function useUploadReleaseMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      platform: "android" | "windows";
+      version: string;
+      file: File;
+    }) => {
+      const formData = new FormData();
+      formData.append("platform", payload.platform);
+      formData.append("version", payload.version || "latest");
+      formData.append("file", payload.file);
+      return adminFetch<{ entry: ReleaseItemDto; downloadUrl: string }>(
+        "/api/admin/releases/upload",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.releases });
+      void qc.invalidateQueries({ queryKey: queryKeys.bot });
+    },
+  });
+}
+
+export function useDeleteReleaseMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (platform: "android" | "windows") =>
+      adminFetch<{ ok: boolean }>(`/api/admin/releases/${platform}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.releases });
+      void qc.invalidateQueries({ queryKey: queryKeys.bot });
+    },
+  });
+}
 export function useRefundPaymentMutation() {
   const qc = useQueryClient();
   return useMutation({

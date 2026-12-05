@@ -1,6 +1,12 @@
 "use client";
 
-import { BotIcon, SaveIcon } from "lucide-react";
+import {
+  BotIcon,
+  CopyIcon,
+  SaveIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -36,14 +42,26 @@ import {
 } from "@/components/ui/table";
 import {
   useBotConfigQuery,
+  useDeleteReleaseMutation,
+  useReleasesQuery,
   useUpdateBotConfigMutation,
+  useUploadReleaseMutation,
 } from "@/hooks/use-admin-queries";
 import { formatToman, formatTomanEn, getPricingMatrix } from "@/lib/bot-pricing";
+import { formatBytes, formatDateTime } from "@/lib/format";
 
 export default function BotSettingsPage() {
   const { locale, t } = useLanguage();
   const botQuery = useBotConfigQuery();
   const updateMut = useUpdateBotConfigMutation();
+  const releasesQuery = useReleasesQuery();
+  const uploadReleaseMut = useUploadReleaseMutation();
+  const deleteReleaseMut = useDeleteReleaseMutation();
+
+  const [androidVersion, setAndroidVersion] = useState("0.1.0");
+  const [androidFile, setAndroidFile] = useState<File | null>(null);
+  const [windowsVersion, setWindowsVersion] = useState("0.1.0");
+  const [windowsFile, setWindowsFile] = useState<File | null>(null);
 
   const [enabled, setEnabled] = useState(false);
   const [botToken, setBotToken] = useState("");
@@ -53,7 +71,7 @@ export default function BotSettingsPage() {
   const [bankName, setBankName] = useState("");
   const [supportUsername, setSupportUsername] = useState("");
   const [channelUsername, setChannelUsername] = useState("");
-  const [publicApiUrl, setPublicApiUrl] = useState("http://185.229.117.163:3100");
+  const [publicApiUrl, setPublicApiUrl] = useState("https://185.229.117.163:8443");
   const [androidDownloadUrl, setAndroidDownloadUrl] = useState("");
   const [windowsDownloadUrl, setWindowsDownloadUrl] = useState("");
   const [basePriceToman, setBasePriceToman] = useState("125000");
@@ -113,6 +131,50 @@ export default function BotSettingsPage() {
 
   const liveMatrix = getPricingMatrix(Number(basePriceToman) || 125000);
   const cfg = botQuery.data?.config;
+  const manifest = releasesQuery.data?.manifest;
+
+  const handleReleaseUpload = async (platform: "android" | "windows") => {
+    const file = platform === "android" ? androidFile : windowsFile;
+    const version = platform === "android" ? androidVersion : windowsVersion;
+    if (!file) {
+      toast.error(
+        locale === "fa"
+          ? "ابتدا فایل نصبی را انتخاب کنید"
+          : "Please select a release file first",
+      );
+      return;
+    }
+    try {
+      const res = await uploadReleaseMut.mutateAsync({ platform, version, file });
+      if (platform === "android") {
+        setAndroidFile(null);
+        setAndroidDownloadUrl(res.downloadUrl);
+      } else {
+        setWindowsFile(null);
+        setWindowsDownloadUrl(res.downloadUrl);
+      }
+      toast.success(
+        locale === "fa"
+          ? `نسخه ${platform === "android" ? "اندروید" : "ویندوز"} آپلود و لینک ربات بروزرسانی شد`
+          : `Uploaded ${platform} release & updated bot download link`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    }
+  };
+
+  const handleReleaseDelete = async (platform: "android" | "windows") => {
+    try {
+      await deleteReleaseMut.mutateAsync(platform);
+      if (platform === "android") setAndroidDownloadUrl("");
+      else setWindowsDownloadUrl("");
+      toast.success(
+        locale === "fa" ? "فایل انتشار حذف شد" : "Release deleted",
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -183,8 +245,8 @@ export default function BotSettingsPage() {
                     </FieldLabel>
                     <FieldDescription>
                       {locale === "fa"
-                        ? "برای شروع polling توسط سرویس windscribe-bot فعال کنید"
-                        : "Turn on to start polling in windscribe-bot.service"}
+                        ? "برای شروع polling توسط سرویس neo-bot فعال کنید"
+                        : "Turn on to start polling in neo-bot.service"}
                     </FieldDescription>
                   </FieldContent>
                   <Switch
@@ -463,6 +525,144 @@ export default function BotSettingsPage() {
                   ))}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {locale === "fa"
+                  ? "انتشار و آپلود اپلیکیشن NeoVPN (اندروید و ویندوز)"
+                  : "NeoVPN App Releases (Android & Windows)"}
+              </CardTitle>
+              <CardDescription>
+                {locale === "fa"
+                  ? "فایل APK اندروید یا نصاب ویندوز (EXE/MSI/ZIP) را مستقیماً روی سرور آپلود کنید تا لینک دانلود ربات به‌صورت خودکار ثبت شود."
+                  : "Upload Android APK or Windows installer (EXE/MSI/ZIP) directly to the server; bot download URLs update automatically."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6 md:grid-cols-2">
+              {(["android", "windows"] as const).map((platform) => {
+                const entry = manifest?.[platform];
+                const isAndroid = platform === "android";
+                const versionVal = isAndroid ? androidVersion : windowsVersion;
+                const setVersionVal = isAndroid ? setAndroidVersion : setWindowsVersion;
+                const selectedFile = isAndroid ? androidFile : windowsFile;
+                const setSelectedFile = isAndroid ? setAndroidFile : setWindowsFile;
+
+                return (
+                  <div
+                    key={platform}
+                    className="flex flex-col gap-4 rounded-lg border border-border bg-secondary/20 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        {isAndroid
+                          ? locale === "fa"
+                            ? "اپلیکیشن اندروید (.apk)"
+                            : "Android APK (.apk)"
+                          : locale === "fa"
+                            ? "اپلیکیشن ویندوز (.exe / .msi / .zip)"
+                            : "Windows Installer (.exe / .msi / .zip)"}
+                      </span>
+                      {entry && (
+                        <Badge variant="secondary">v{entry.version}</Badge>
+                      )}
+                    </div>
+
+                    {entry ? (
+                      <div className="flex flex-col gap-2 rounded-md border border-border bg-background/50 p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <code dir="ltr" className="truncate font-semibold">
+                            {entry.filename}
+                          </code>
+                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                            {formatBytes(entry.sizeBytes)}
+                          </span>
+                        </div>
+                        <div className="text-muted-foreground">
+                          {formatDateTime(entry.updatedAt, locale)}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(entry.downloadUrl);
+                              toast.success(t.common.copied);
+                            }}
+                          >
+                            <CopyIcon data-icon="inline-start" />
+                            {t.common.copy}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={deleteReleaseMut.isPending}
+                            onClick={() => void handleReleaseDelete(platform)}
+                          >
+                            <Trash2Icon data-icon="inline-start" />
+                            {t.common.delete}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted-foreground">
+                        {locale === "fa"
+                          ? "هنوز فایلی برای این پلتفرم آپلود نشده است."
+                          : "No release uploaded yet for this platform."}
+                      </div>
+                    )}
+
+                    <FieldGroup>
+                      <Field>
+                        <FieldLabel htmlFor={`rel-ver-${platform}`}>
+                          {locale === "fa" ? "نسخه (Version)" : "Version"}
+                        </FieldLabel>
+                        <Input
+                          id={`rel-ver-${platform}`}
+                          dir="ltr"
+                          placeholder="0.1.0"
+                          value={versionVal}
+                          onChange={(e) => setVersionVal(e.target.value)}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor={`rel-file-${platform}`}>
+                          {locale === "fa" ? "انتخاب فایل" : "Select File"}
+                        </FieldLabel>
+                        <Input
+                          id={`rel-file-${platform}`}
+                          type="file"
+                          accept={isAndroid ? ".apk" : ".exe,.msi,.zip"}
+                          onChange={(e) =>
+                            setSelectedFile(e.target.files?.[0] ?? null)
+                          }
+                        />
+                      </Field>
+                    </FieldGroup>
+
+                    <Button
+                      type="button"
+                      disabled={!selectedFile || uploadReleaseMut.isPending}
+                      onClick={() => void handleReleaseUpload(platform)}
+                    >
+                      {uploadReleaseMut.isPending ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <UploadIcon data-icon="inline-start" />
+                      )}
+                      {locale === "fa"
+                        ? isAndroid
+                          ? "آپلود APK اندروید"
+                          : "آپلود فایل ویندوز"
+                        : `Upload ${platform}`}
+                    </Button>
+                  </div>
+                );
+              })}
             </CardContent>
           </Card>
         </form>

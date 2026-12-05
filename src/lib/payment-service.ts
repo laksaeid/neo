@@ -37,7 +37,7 @@ export async function getOrCreateBotConfig(): Promise<BotConfig> {
       enabled: Boolean(envToken),
       botTokenEnc: envToken ? encryptSecret(envToken) : null,
       adminTelegramIds: envAdmins,
-      publicApiUrl: "http://185.229.117.163:3100",
+      publicApiUrl: "https://185.229.117.163:8443",
       basePriceToman: 125000,
       defaultTrafficGb: -1,
       referralRewardToman: 25000,
@@ -840,20 +840,18 @@ export async function approvePaymentOrder(
         ? "نامحدود"
         : `${Math.round(Number(result.user.trafficMax) / Number(GB))} GB`;
     const msgLines = [
-      `🎉 <b>پرداخت شما تأیید و اشتراک فعال شد!</b>`,
+      `🎉 <b>پرداخت شما تأیید و اشتراک NeoVPN فعال شد!</b>`,
       `━━━━━━━━━━━━━━━`,
       `🧾 کد سفارش: <code>${escapeHtml(result.order.orderCode)}</code>`,
       `📦 پلن: <b>${result.order.months} ماهه</b> | <b>${result.order.maxDevices} دستگاه هم‌زمان</b>`,
       `📊 حجم: <b>${quotaText}</b>`,
       `⏳ اعتبار: <b>${escapeHtml(formatRemainingDurationFa(result.user.expiresAt))}</b> (${escapeHtml(formatDateTime(result.user.expiresAt, "fa"))})`,
       `━━━━━━━━━━━━━━━`,
-      `🔑 <b>اطلاعات ورود در اپلیکیشن:</b>`,
+      `🔑 <b>اطلاعات ورود در اپلیکیشن NeoVPN:</b>`,
       `👤 نام کاربری: <code>${escapeHtml(result.user.username)}</code>`,
       `🔒 رمز عبور: <code>${escapeHtml(result.plainPassword)}</code>`,
-      ...(result.user.accountHash
-        ? [`🆔 کد ورود تک‌فیلدی (Hash): <code>${escapeHtml(result.user.accountHash)}</code>`]
-        : []),
-      `🌐 آدرس سرور API: <code>${escapeHtml(cfg.publicApiUrl)}</code>`,
+      "",
+      `💡 کافیست با همین نام کاربری و رمز عبور وارد اپلیکیشن NeoVPN شوید.`,
     ];
 
     await tgApiCall(botToken, "sendMessage", {

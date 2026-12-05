@@ -17,9 +17,9 @@ const vazirmatn = Vazirmatn({
 });
 
 export const metadata: Metadata = {
-  title: "Windscribe Panel — Control Plane & TLS Relay",
+  title: "NeoVPN Panel — Control Plane & Admin",
   description:
-    "Multi-user Windscribe Admin Panel, MV3 Control Plane API, and TLS Relay Edge",
+    "Multi-user NeoVPN Admin Panel, Control Plane API, App Releases, and Telegram Storefront",
 };
 
 export default function RootLayout({

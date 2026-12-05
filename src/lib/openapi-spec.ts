@@ -2,10 +2,10 @@ export function buildOpenApiSpec(serverUrl: string) {
   return {
     openapi: "3.0.3",
     info: {
-      title: "Windscribe Panel — Control Plane & Admin API",
-      version: "0.1.0",
+      title: "NeoVPN Panel — Control Plane & Admin API",
+      version: "0.2.0",
       description: [
-        "OpenAPI 3.0 specification for connecting desktop/mobile VPN clients (`windscribe-tauri`, MV3-compatible apps), the companion Rust TLS Relay Edge, and external integrations to **Windscribe Panel**.",
+        "OpenAPI 3.0 specification for NeoVPN desktop/Android clients (`MrFarhann/neovpn`), the standalone Telegram bot (`laksaeid/neo_bot`), and the companion Rust TLS Relay Edge.",
         "",
         "### Client Connection Flow (5 Steps)",
         "1. `POST /AuthToken/login` with `{ username, password }` -> receives temporary `secure_token` (`data.token`).",
@@ -967,6 +967,44 @@ export function buildOpenApiSpec(serverUrl: string) {
           security: [{ AdminCookie: [] }],
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
           responses: { "200": { description: "Receipt image" } },
+        },
+      },
+      "/api/admin/releases": {
+        get: {
+          tags: ["Admin API"],
+          summary: "Get uploaded Android/Windows NeoVPN release manifest",
+          security: [{ AdminCookie: [] }],
+          responses: { "200": { description: "Releases manifest" } },
+        },
+      },
+      "/api/admin/releases/upload": {
+        post: {
+          tags: ["Admin API"],
+          summary: "Upload Android APK or Windows installer and auto-update bot download URL",
+          security: [{ AdminCookie: [] }],
+          responses: { "200": { description: "Uploaded release entry" } },
+        },
+      },
+      "/api/releases/latest": {
+        get: {
+          tags: ["Operations"],
+          summary: "Public latest Android & Windows NeoVPN download metadata",
+          responses: { "200": { description: "Latest download URLs & checksums" } },
+        },
+      },
+      "/api/downloads/{filename}": {
+        get: {
+          tags: ["Operations"],
+          summary: "Download hosted NeoVPN release binary (APK/EXE/MSI/ZIP)",
+          parameters: [{ name: "filename", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Binary file stream" } },
+        },
+      },
+      "/api/internal/bot/runtime": {
+        get: {
+          tags: ["Operations"],
+          summary: "Internal endpoint consumed by standalone neo_bot (requires x-bot-secret)",
+          responses: { "200": { description: "Bot runtime config & credentials" } },
         },
       },
     },

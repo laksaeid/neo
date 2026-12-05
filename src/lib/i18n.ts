@@ -2,8 +2,8 @@ export type Locale = "fa" | "en";
 
 export const dict = {
   fa: {
-    brand: "پنل مدیریت Windscribe",
-    brandSub: "کنترل پلن + رله TLS",
+    brand: "پنل مدیریت NeoVPN",
+    brandSub: "کنترل پلن و مدیریت سرویس",
     nav: {
       overview: "داشبورد",
       master: "اکانت‌های اصلی",
@@ -41,7 +41,7 @@ export const dict = {
     },
     login: {
       title: "ورود به پنل مدیریت",
-      subtitle: "مدیریت اکانت‌های اصلی Windscribe، کاربران و رله تونل",
+      subtitle: "مدیریت کاربران، اکانت‌های بالادست، پرداخت‌ها و انتشار اپلیکیشن NeoVPN",
       username: "نام کاربری",
       password: "رمز عبور",
       submit: "ورود به پنل",
@@ -57,9 +57,9 @@ export const dict = {
       totalTraffic: "ترافیک مصرفی کل",
       masterAccounts: "اکانت‌های اصلی",
       enabledNodes: "نودهای فعال",
-      clientGuideTitle: "اتصال سریع کلاینت windscribe-tauri",
+      clientGuideTitle: "اتصال سریع اپلیکیشن NeoVPN",
       clientGuideDesc:
-        "در تنظیمات اپ دسکتاپ یا اندروید، آدرس زیر را در فیلد «دامنه یا Relay سفارشی API» وارد کنید:",
+        "اپلیکیشن NeoVPN (ویندوز / اندروید) به‌صورت پیش‌فرض به کنترل‌پلن شما متصل است. آدرس سرور فعلی:",
       recentSessions: "آخرین سشن‌های فعال",
       masterHealth: "وضعیت اکانت‌های اصلی",
       noMasterYet: "هنوز اکانت اصلی Windscribe اضافه نشده است.",
@@ -120,12 +120,12 @@ export const dict = {
       showRevoked: "نمایش سشن‌های لغوشده",
     },
     nodes: {
-      title: "نودها و سرورهای Windscribe",
+      title: "نودها و سرورهای NeoVPN",
       subtitle: "مدیریت نودهای همگام‌سازی‌شده و نگاشت دامنه رله",
       allCountries: "همه کشورها",
       country: "کشور",
       city: "شهر / دیتاسنتر",
-      upstreamHost: "دامنه اصلی Windscribe",
+      upstreamHost: "دامنه بالادست",
       relayHost: "دامنه رله شما",
       health: "سلامت",
       enableAllCountry: "فعال‌سازی کشور",
@@ -148,8 +148,8 @@ export const dict = {
     },
   },
   en: {
-    brand: "Windscribe Panel",
-    brandSub: "Control Plane + TLS Relay",
+    brand: "NeoVPN Panel",
+    brandSub: "Control Plane & Admin",
     nav: {
       overview: "Dashboard",
       master: "Master Accounts",
@@ -187,7 +187,7 @@ export const dict = {
     },
     login: {
       title: "Admin Sign In",
-      subtitle: "Manage Windscribe master accounts, sub-users, and TLS relay edge",
+      subtitle: "Manage NeoVPN users, upstream pools, payments, and app releases",
       username: "Username",
       password: "Password",
       submit: "Sign In",
@@ -203,9 +203,9 @@ export const dict = {
       totalTraffic: "Total Traffic Used",
       masterAccounts: "Master Accounts",
       enabledNodes: "Enabled Nodes",
-      clientGuideTitle: "Quick Connect windscribe-tauri Client",
+      clientGuideTitle: "Connect NeoVPN Client",
       clientGuideDesc:
-        "In the desktop or Android app Settings, paste this URL into Custom API Domain / Relay:",
+        "NeoVPN desktop and Android apps connect directly to this Control Plane endpoint:",
       recentSessions: "Recent Active Sessions",
       masterHealth: "Master Account Health",
       noMasterYet: "No Windscribe Master account configured yet.",
@@ -266,7 +266,7 @@ export const dict = {
       showRevoked: "Show revoked sessions",
     },
     nodes: {
-      title: "Synced Windscribe Nodes",
+      title: "Synced Nodes & Servers",
       subtitle: "Manage synced upstream datacenters and relay hostname mappings",
       allCountries: "All Countries",
       country: "Country",
