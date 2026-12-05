@@ -121,6 +121,8 @@ export const queryKeys = {
   nodes: (q: string, country: string) =>
     ["admin", "nodes", q, country] as const,
   settings: ["admin", "settings"] as const,
+  bot: ["admin", "bot"] as const,
+  payments: (status: string) => ["admin", "payments", status] as const,
 };
 
 export function useAdminMeQuery() {
@@ -425,6 +427,51 @@ export function useSettingsQuery() {
   });
 }
 
+export interface BotConfigDto {
+  id: string;
+  enabled: boolean;
+  hasBotToken: boolean;
+  maskedBotToken: string;
+  adminTelegramIds: string;
+  cardNumber: string;
+  cardHolderName: string;
+  bankName: string;
+  supportUsername: string;
+  channelUsername: string;
+  publicApiUrl: string;
+  androidDownloadUrl: string;
+  windowsDownloadUrl: string;
+  basePriceToman: number;
+  defaultTrafficGb: number;
+  updatedAt: string;
+  pricingMatrix: Array<{
+    months: 1 | 3 | 6 | 12;
+    discountLabel: string;
+    prices: Array<{ maxDevices: 1 | 2 | 4; amountToman: number }>;
+  }>;
+}
+
+export interface PaymentOrderDto {
+  id: string;
+  orderCode: string;
+  months: number;
+  maxDevices: number;
+  trafficGb: number;
+  amountToman: number;
+  isRenewal: boolean;
+  status: string;
+  hasReceiptPhoto: boolean;
+  receiptText: string | null;
+  reviewedBy: string | null;
+  rejectReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  telegramId: string;
+  tgUsername: string | null;
+  tgFirstName: string | null;
+  vpnUsername: string | null;
+}
+
 export function useUpdateSettingsMutation() {
   const qc = useQueryClient();
   return useMutation({
@@ -437,6 +484,76 @@ export function useUpdateSettingsMutation() {
       void qc.invalidateQueries({ queryKey: queryKeys.settings });
       void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
       void qc.invalidateQueries({ queryKey: ["admin", "nodes"] });
+    },
+  });
+}
+
+export function useBotConfigQuery() {
+  return useQuery({
+    queryKey: queryKeys.bot,
+    queryFn: () => adminFetch<{ config: BotConfigDto }>("/api/admin/bot"),
+  });
+}
+
+export function useUpdateBotConfigMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      adminFetch<{ config: BotConfigDto }>("/api/admin/bot", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.bot });
+    },
+  });
+}
+
+export function usePaymentsQuery(status: string) {
+  return useQuery({
+    queryKey: queryKeys.payments(status),
+    queryFn: () =>
+      adminFetch<{
+        stats: {
+          pendingCount: number;
+          approvedCount: number;
+          totalRevenueToman: number;
+        };
+        orders: PaymentOrderDto[];
+      }>(`/api/admin/payments?status=${encodeURIComponent(status)}`),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useApprovePaymentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      adminFetch<{ orderCode: string; username: string }>(
+        `/api/admin/payments/${id}/approve`,
+        { method: "POST" },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin", "payments"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
+    },
+  });
+}
+
+export function useRejectPaymentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { id: string; reason: string }) =>
+      adminFetch<{ orderCode: string }>(
+        `/api/admin/payments/${payload.id}/reject`,
+        {
+          method: "POST",
+          body: JSON.stringify({ reason: payload.reason }),
+        },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin", "payments"] });
     },
   });
 }

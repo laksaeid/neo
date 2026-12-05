@@ -3,6 +3,8 @@
 import {
   ActivityIcon,
   BookOpenIcon,
+  BotIcon,
+  CreditCardIcon,
   GlobeIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
@@ -54,6 +56,8 @@ export function AdminShell({ adminUsername, children }: AdminShellProps) {
     { href: "/admin", label: t.nav.overview, icon: LayoutDashboardIcon },
     { href: "/admin/master", label: t.nav.master, icon: KeyRoundIcon },
     { href: "/admin/users", label: t.nav.users, icon: UsersIcon },
+    { href: "/admin/payments", label: t.nav.payments, icon: CreditCardIcon },
+    { href: "/admin/bot", label: t.nav.bot, icon: BotIcon },
     { href: "/admin/sessions", label: t.nav.sessions, icon: ActivityIcon },
     { href: "/admin/nodes", label: t.nav.nodes, icon: GlobeIcon },
     { href: "/admin/settings", label: t.nav.settings, icon: SettingsIcon },

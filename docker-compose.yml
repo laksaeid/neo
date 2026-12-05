@@ -53,6 +53,24 @@ services:
     ports:
       - "3000:3000"
 
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["./node_modules/.bin/tsx", "src/bot/index.ts"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-windscribe}:${POSTGRES_PASSWORD:-windscribe}@postgres:5432/${POSTGRES_DB:-windscribe_panel}?schema=public
+      REDIS_URL: redis://redis:6379
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_IDS: ${TELEGRAM_ADMIN_IDS:-}
+
   relay:
     build:
       context: ./relay

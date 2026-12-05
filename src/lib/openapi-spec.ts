@@ -892,6 +892,58 @@ export function buildOpenApiSpec(serverUrl: string) {
           responses: { "200": { description: "Updated SystemConfig" } },
         },
       },
+      "/api/admin/bot": {
+        get: {
+          tags: ["Admin API"],
+          summary: "Get Telegram Bot configuration & 12-tier pricing matrix",
+          security: [{ AdminCookie: [] }],
+          responses: { "200": { description: "Bot config + pricing matrix" } },
+        },
+        patch: {
+          tags: ["Admin API"],
+          summary: "Update Telegram Bot token, card details, admin IDs, and base price",
+          security: [{ AdminCookie: [] }],
+          responses: { "200": { description: "Updated bot config" } },
+        },
+      },
+      "/api/admin/payments": {
+        get: {
+          tags: ["Admin API"],
+          summary: "List card-to-card payment orders",
+          security: [{ AdminCookie: [] }],
+          parameters: [
+            { name: "status", in: "query", schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Payment orders + revenue stats" } },
+        },
+      },
+      "/api/admin/payments/{id}/approve": {
+        post: {
+          tags: ["Admin API"],
+          summary: "Approve payment order, provision/renew VPN user, and notify customer",
+          security: [{ AdminCookie: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Approved" } },
+        },
+      },
+      "/api/admin/payments/{id}/reject": {
+        post: {
+          tags: ["Admin API"],
+          summary: "Reject payment order with reason and notify customer",
+          security: [{ AdminCookie: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Rejected" } },
+        },
+      },
+      "/api/admin/payments/{id}/receipt": {
+        get: {
+          tags: ["Admin API"],
+          summary: "Stream Telegram receipt photo for admin inspection",
+          security: [{ AdminCookie: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Receipt image" } },
+        },
+      },
     },
   };
 }
